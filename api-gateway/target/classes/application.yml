@@ -1,0 +1,50 @@
+server:
+  port: 8088
+
+spring:
+  application:
+    name: api-gateway
+  config:
+    import: "optional:configserver:http://config-service:8888"
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        - id: catalog-b2c
+          uri: lb://catalog-service
+          predicates:
+            - Path=/api/b2c/**,/api/b2b/shows/**,/api/b2b/movies/**
+        - id: booking-b2c
+          uri: lb://booking-service
+          predicates:
+            - Path=/api/b2c/holds/**,/api/b2c/bookings/**,/api/b2c/bookings:confirm,/api/b2c/bookings:bulk-cancel
+        - id: user
+          uri: lb://user-service
+          predicates:
+            - Path=/api/users/**,/api/internal/users/**
+        - id: partner
+          uri: lb://partner-service
+          predicates:
+            - Path=/api/partner/**,/api/internal/screens/**
+        - id: payment
+          uri: lb://payment-service
+          predicates:
+            - Path=/api/internal/charge/**
+        - id: notification
+          uri: lb://notification-service
+          predicates:
+            - Path=/api/internal/notify/**
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://discovery-service:8761/eureka
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus

@@ -1,0 +1,110 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: moviebooker-postgres
+    environment:
+      POSTGRES_USER: moviebooker
+      POSTGRES_PASSWORD: moviebooker
+      POSTGRES_DB: moviebooker
+    ports: ["5432:5432"]
+
+  redis:
+    image: redis:7
+    container_name: moviebooker-redis
+    ports: ["6379:6379"]
+
+  discovery-service:
+    build: ./discovery-service
+    ports: ["8761:8761"]
+
+  config-service:
+    build: ./config-service
+    volumes:
+      - ./config-repo:/config-repo
+    ports: ["8888:8888"]
+    depends_on: [discovery-service]
+
+  api-gateway:
+    build: ./api-gateway
+    ports: ["8088:8088"]
+    depends_on: [discovery-service, config-service]
+
+  user-service:
+    build: ./user-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/moviebooker
+      SPRING_DATASOURCE_USERNAME: moviebooker
+      SPRING_DATASOURCE_PASSWORD: moviebooker
+      APP_BOOTSTRAP_DEMO: "true"
+    ports: ["8080:8080"]
+    depends_on: [postgres, discovery-service, config-service]
+
+  partner-service:
+    build: ./partner-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/moviebooker
+      SPRING_DATASOURCE_USERNAME: moviebooker
+      SPRING_DATASOURCE_PASSWORD: moviebooker
+      APP_BOOTSTRAP_DEMO: "true"
+    ports: ["8081:8081"]
+    depends_on: [postgres, discovery-service, config-service]
+
+  catalog-service:
+    build: ./catalog-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/moviebooker
+      SPRING_DATASOURCE_USERNAME: moviebooker
+      SPRING_DATASOURCE_PASSWORD: moviebooker
+      APP_BOOTSTRAP_DEMO: "true"
+    ports: ["8082:8082"]
+    depends_on: [postgres, partner-service, discovery-service, config-service]
+
+  booking-service:
+    build: ./booking-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/moviebooker
+      SPRING_DATASOURCE_USERNAME: moviebooker
+      SPRING_DATASOURCE_PASSWORD: moviebooker
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+    ports: ["8083:8083"]
+    depends_on: [postgres, redis, partner-service, catalog-service, payment-service, notification-service, user-service, discovery-service, config-service]
+
+  payment-service:
+    build: ./payment-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/moviebooker
+      SPRING_DATASOURCE_USERNAME: moviebooker
+      SPRING_DATASOURCE_PASSWORD: moviebooker
+    ports: ["8084:8084"]
+    depends_on: [postgres, discovery-service, config-service]
+
+  notification-service:
+    build: ./notification-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/moviebooker
+      SPRING_DATASOURCE_USERNAME: moviebooker
+      SPRING_DATASOURCE_PASSWORD: moviebooker
+    ports: ["8085:8085"]
+    depends_on: [postgres, discovery-service, config-service]
+
+
+zookeeper:
+  image: bitnami/zookeeper:3.9
+  environment:
+    - ALLOW_ANONYMOUS_LOGIN=yes
+  ports:
+    - "2181:2181"
+
+kafka:
+  image: bitnami/kafka:3.7
+  depends_on:
+    - zookeeper
+  environment:
+    - KAFKA_BROKER_ID=1
+    - KAFKA_CFG_ZOOKEEPER_CONNECT=zookeeper:2181
+    - ALLOW_PLAINTEXT_LISTENER=yes
+    - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092
+    - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092
+  ports:
+    - "9092:9092"

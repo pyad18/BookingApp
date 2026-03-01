@@ -1,0 +1,42 @@
+server: { port: 8082 }
+spring:
+  application:
+    name: catalog-service
+  config:
+    import: "optional:configserver:http://config-service:8888"
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/moviebooker}
+    username: ${SPRING_DATASOURCE_USERNAME:moviebooker}
+    password: ${SPRING_DATASOURCE_PASSWORD:moviebooker}
+  jpa:
+    hibernate: { ddl-auto: validate }
+    open-in-view: false
+  flyway:
+    enabled: true
+    schemas: catalog
+    default-schema: catalog
+app:
+  clients:
+    partnerBaseUrl: ${APP_CLIENTS_PARTNER_BASEURL:http://partner-service}
+  bootstrapDemo: ${APP_BOOTSTRAP_DEMO:false}
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 20
+        minimumNumberOfCalls: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 20s
+        permittedNumberOfCallsInHalfOpenState: 5
+        slowCallDurationThreshold: 2s
+        slowCallRateThreshold: 50
+    instances:
+      partnerClient:
+        baseConfig: default
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://discovery-service:8761/eureka
